@@ -9,6 +9,7 @@ import { errorHandler } from './errors.js';
 import { authRouter } from './routes/auth.js';
 import { accountRouter } from './routes/account.js';
 import { jwksRouter } from './routes/jwks.js';
+import { mfaRouter } from './routes/mfa.js';
 import { sessionsRouter } from './routes/sessions.js';
 import { logger } from './logger.js';
 import './types.js';
@@ -33,6 +34,7 @@ export function createApp() {
   app.use(authRouter);
   app.use(jwksRouter);
   app.use(sessionsRouter);
+  app.use(mfaRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });

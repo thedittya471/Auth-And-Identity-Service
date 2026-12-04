@@ -18,7 +18,14 @@ import {
   setRefreshCookie,
   startSession,
 } from '../lib/sessions.js';
-import { emailSchema } from '../lib/validation.js';
+import {
+  consumeTotpCode,
+  createMfaChallenge,
+  deleteMfaChallenge,
+  readMfaChallenge,
+  useRecoveryCode,
+} from '../lib/two-factor.js';
+import { emailSchema, tokenSchema, totpCodeSchema } from '../lib/validation.js';
 import { getAuth, requireAuth, requireTrustedOrigin } from '../middleware/auth.js';
 
 export const authRouter = Router();
@@ -56,6 +63,44 @@ authRouter.post('/login', async (req, res) => {
     await db.update(users).set({ passwordHash }).where(eq(users.id, user.id));
   }
 
+  // With 2FA on, the password alone is not enough: ask for a code first.
+  if (user.totpEnabled) {
+    const mfaToken = await createMfaChallenge(user.id);
+    res.json({ mfaRequired: true, mfaToken });
+    return;
+  }
+
+  res.json(await startSession(user, req, res));
+});
+
+const mfaBody = z
+  .object({
+    mfaToken: tokenSchema,
+    code: totpCodeSchema.optional(),
+    recoveryCode: z.string().max(20).optional(),
+  })
+  .refine((body) => body.code || body.recoveryCode, 'Enter a code or a recovery code');
+
+authRouter.post('/login/mfa', async (req, res) => {
+  const { mfaToken, code, recoveryCode } = mfaBody.parse(req.body);
+
+  const userId = await readMfaChallenge(mfaToken);
+  if (!userId) throw new HttpError(401, 'Your sign-in expired, please start again');
+
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user || !user.totpEnabled || !user.totpSecretEnc) {
+    throw new HttpError(401, 'Your sign-in expired, please start again');
+  }
+
+  const codeOk = code
+    ? await consumeTotpCode(user.id, user.totpSecretEnc, code)
+    : await useRecoveryCode(user.id, recoveryCode ?? '');
+
+  if (!codeOk) throw new HttpError(401, 'That code is not correct');
+
+  if (recoveryCode) await audit('recovery_code_used', { userId: user.id, ip: req.ip });
+
+  await deleteMfaChallenge(mfaToken);
   res.json(await startSession(user, req, res));
 });
 
