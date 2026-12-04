@@ -2,14 +2,22 @@ import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { audit } from '../lib/audit.js';
 import { sendVerificationEmail } from '../lib/emails.js';
 import { burnPasswordCheck, hashPassword, needsRehash, verifyPassword } from '../lib/password.js';
-import { startSession } from '../lib/sessions.js';
+import {
+  clearRefreshCookie,
+  REFRESH_COOKIE,
+  rotateRefreshToken,
+  setRefreshCookie,
+  startSession,
+} from '../lib/sessions.js';
 import { emailSchema } from '../lib/validation.js';
-import { getAuth, requireAuth } from '../middleware/auth.js';
+import { getAuth, requireAuth, requireTrustedOrigin } from '../middleware/auth.js';
 
 export const authRouter = Router();
 
@@ -47,6 +55,32 @@ authRouter.post('/login', async (req, res) => {
   }
 
   res.json(await startSession(user, req, res));
+});
+
+authRouter.post('/token/refresh', requireTrustedOrigin, async (req, res) => {
+  const refreshToken: unknown = req.cookies?.[REFRESH_COOKIE];
+  if (typeof refreshToken !== 'string' || !refreshToken) {
+    throw new HttpError(401, 'No refresh token');
+  }
+
+  const result = await rotateRefreshToken(refreshToken);
+
+  if (!result.ok) {
+    clearRefreshCookie(res);
+
+    if (result.reason === 'reuse') {
+      await audit('refresh_reuse_detected', {
+        userId: result.userId,
+        ip: req.ip,
+        meta: { sessionId: result.sessionId },
+      });
+    }
+
+    throw new HttpError(401, 'Session expired, please sign in again');
+  }
+
+  setRefreshCookie(res, result.refreshToken);
+  res.json({ accessToken: result.accessToken, expiresIn: config.ACCESS_TOKEN_TTL_SECONDS });
 });
 
 authRouter.get('/me', requireAuth, async (req, res) => {

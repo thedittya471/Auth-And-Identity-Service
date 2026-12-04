@@ -61,3 +61,9 @@ export function getAuth(req: Request): AuthContext {
   if (!req.auth) throw new HttpError(401, 'Not signed in');
   return req.auth;
 }
+
+/** Only our own web app may use the refresh cookie. */
+export const requireTrustedOrigin: RequestHandler = (req, _res, next) => {
+  if (req.get('origin') !== config.WEB_ORIGIN) throw new HttpError(403, 'Untrusted origin');
+  next();
+};

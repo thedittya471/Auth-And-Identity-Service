@@ -1,8 +1,9 @@
+import { eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 
 import { config, isProduction } from '../config.js';
 import { db, type DbOrTx } from '../db/client.js';
-import { refreshTokens, sessions } from '../db/schema.js';
+import { refreshTokens, sessions, users } from '../db/schema.js';
 import { audit } from './audit.js';
 import { randomToken, sha256 } from './crypto.js';
 import { signAccessToken, type TokenUser } from './tokens.js';
@@ -70,4 +71,58 @@ export async function startSession(user: TokenUser, req: Request, res: Response)
 
   setRefreshCookie(res, refreshToken);
   return { accessToken, expiresIn: config.ACCESS_TOKEN_TTL_SECONDS };
+}
+
+type RotateResult =
+  | { ok: true; refreshToken: string; accessToken: string }
+  | { ok: false; reason: 'invalid' }
+  | { ok: false; reason: 'reuse'; userId: string; sessionId: string };
+
+/**
+ * Swaps a refresh token for a new one. Runs in one transaction with a row lock, so two
+ * requests with the same token cannot both succeed: the second one is treated as reuse.
+ */
+export async function rotateRefreshToken(refreshToken: string): Promise<RotateResult> {
+  return db.transaction(async (tx): Promise<RotateResult> => {
+    const [row] = await tx
+      .select({ token: refreshTokens, session: sessions })
+      .from(refreshTokens)
+      .innerJoin(sessions, eq(sessions.id, refreshTokens.sessionId))
+      .where(eq(refreshTokens.tokenHash, sha256(refreshToken)))
+      .for('update');
+
+    const isInvalid = !row || row.session.revokedAt !== null || row.token.expiresAt < new Date();
+    if (isInvalid) return { ok: false, reason: 'invalid' };
+
+    // Already rotated before = stolen. Kill the whole session for everyone.
+    if (row.token.usedAt) {
+      await tx
+        .update(sessions)
+        .set({ revokedAt: new Date(), revokeReason: 'refresh_token_reuse' })
+        .where(eq(sessions.id, row.session.id));
+
+      return { ok: false, reason: 'reuse', userId: row.session.userId, sessionId: row.session.id };
+    }
+
+    await tx
+      .update(refreshTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(refreshTokens.id, row.token.id));
+
+    await tx
+      .update(sessions)
+      .set({ lastSeenAt: new Date() })
+      .where(eq(sessions.id, row.session.id));
+
+    // Load fresh roles, so a role change applies at the next refresh.
+    const [user] = await tx
+      .select({ id: users.id, roles: users.roles, authzVersion: users.authzVersion })
+      .from(users)
+      .where(eq(users.id, row.session.userId));
+
+    const nextRefreshToken = await createRefreshToken(row.session.id, row.token.id, tx);
+    const accessToken = await signAccessToken(user, row.session.id);
+
+    return { ok: true, refreshToken: nextRefreshToken, accessToken };
+  });
 }
