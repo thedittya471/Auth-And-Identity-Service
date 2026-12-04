@@ -13,7 +13,8 @@
     "measure-hash": "tsx --env-file=../.env src/scripts/measure-hash.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "make-admin": "tsx --env-file=../.env src/scripts/make-admin.ts"
+    "make-admin": "tsx --env-file=../.env src/scripts/make-admin.ts",
+    "keys:rotate": "tsx --env-file=../.env src/scripts/rotate-keys.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",
