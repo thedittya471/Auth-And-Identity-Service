@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 import { config } from './config.js';
 import { errorHandler } from './errors.js';
 import { accountRouter } from './routes/account.js';
+import { jwksRouter } from './routes/jwks.js';
 import { logger } from './logger.js';
 import './types.js';
 
@@ -27,6 +28,7 @@ export function createApp() {
   });
 
   app.use(accountRouter);
+  app.use(jwksRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
