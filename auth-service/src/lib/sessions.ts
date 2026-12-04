@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 
 import { config, isProduction } from '../config.js';
@@ -125,4 +125,31 @@ export async function rotateRefreshToken(refreshToken: string): Promise<RotateRe
 
     return { ok: true, refreshToken: nextRefreshToken, accessToken };
   });
+}
+
+/** Revokes one session of this user. Returns false if it does not exist or is already revoked. */
+export async function revokeSession(
+  sessionId: string,
+  reason: string,
+  userId: string,
+): Promise<boolean> {
+  const revoked = await db
+    .update(sessions)
+    .set({ revokedAt: new Date(), revokeReason: reason })
+    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+
+  return revoked.length > 0;
+}
+
+/** Revokes every live session of a user (sign out everywhere). */
+export async function revokeAllSessions(
+  userId: string,
+  reason: string,
+  client: DbOrTx = db,
+): Promise<void> {
+  await client
+    .update(sessions)
+    .set({ revokedAt: new Date(), revokeReason: reason })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }

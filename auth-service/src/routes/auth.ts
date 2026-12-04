@@ -12,6 +12,8 @@ import { burnPasswordCheck, hashPassword, needsRehash, verifyPassword } from '..
 import {
   clearRefreshCookie,
   REFRESH_COOKIE,
+  revokeAllSessions,
+  revokeSession,
   rotateRefreshToken,
   setRefreshCookie,
   startSession,
@@ -97,4 +99,24 @@ authRouter.get('/me', requireAuth, async (req, res) => {
     .where(eq(users.id, userId));
 
   res.json(user);
+});
+
+authRouter.post('/logout', requireAuth, async (req, res) => {
+  const { userId, sessionId } = getAuth(req);
+
+  await revokeSession(sessionId, 'logout', userId);
+  await audit('logout', { userId, ip: req.ip });
+
+  clearRefreshCookie(res);
+  res.status(204).end();
+});
+
+authRouter.post('/logout-all', requireAuth, async (req, res) => {
+  const { userId } = getAuth(req);
+
+  await revokeAllSessions(userId, 'logout_all');
+  await audit('logout_all', { userId, ip: req.ip });
+
+  clearRefreshCookie(res);
+  res.status(204).end();
 });
