@@ -1,0 +1,37 @@
+{
+  "name": "club-auth",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "verify-lib",
+    "auth-service",
+    "demo-events",
+    "demo-admin"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w auth-service",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "db:generate": "npm run db:generate -w auth-service",
+    "db:migrate": "npm run db:migrate -w auth-service"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
