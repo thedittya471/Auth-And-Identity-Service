@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 
 import { config } from './config.js';
 import { errorHandler } from './errors.js';
+import { authRouter } from './routes/auth.js';
 import { accountRouter } from './routes/account.js';
 import { jwksRouter } from './routes/jwks.js';
 import { logger } from './logger.js';
@@ -28,6 +29,7 @@ export function createApp() {
   });
 
   app.use(accountRouter);
+  app.use(authRouter);
   app.use(jwksRouter);
 
   app.use((_req, res) => {

@@ -1,3 +1,6 @@
+import type { Express } from 'express';
+import request from 'supertest';
+
 import { db } from '../src/db/client.js';
 import { users } from '../src/db/schema.js';
 import { sentMail } from '../src/lib/mailer.js';
@@ -37,4 +40,27 @@ export function tokenFromLastMail(): string {
 
   if (!match) throw new Error('No token found in the last email');
   return match[1];
+}
+
+export const WEB_ORIGIN = 'http://localhost:5173';
+
+/** Pulls the refresh token value out of a Set-Cookie header. */
+export function readRefreshCookie(res: request.Response): string {
+  const cookies = (res.headers['set-cookie'] ?? []) as unknown as string[];
+  const cookie = cookies.find((c) => c.startsWith('refresh_token='));
+
+  return cookie?.split(';')[0].split('=')[1] ?? '';
+}
+
+export async function loginAs(app: Express, email: string, password: string) {
+  const res = await request(app).post('/login').send({ email, password }).expect(200);
+
+  return {
+    accessToken: res.body.accessToken as string,
+    refreshToken: readRefreshCookie(res),
+  };
+}
+
+export function bearer(accessToken: string) {
+  return { Authorization: `Bearer ${accessToken}` };
 }
