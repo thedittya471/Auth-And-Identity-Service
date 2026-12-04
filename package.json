@@ -13,9 +13,9 @@
     "demo-admin"
   ],
   "scripts": {
-    "dev": "npm run dev -w auth-service",
+    "dev": "npm run build -w verify-lib && concurrently -k -n auth,events,admin -c blue,green,magenta \"npm run dev -w auth-service\" \"npm run dev -w demo-events\" \"npm run dev -w demo-admin\"",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build -w verify-lib && npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
