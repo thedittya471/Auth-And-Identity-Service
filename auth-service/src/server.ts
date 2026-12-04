@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { config } from './config.js';
+import { pool } from './db/client.js';
 import { redis } from './lib/redis.js';
 import { logger } from './logger.js';
 
@@ -13,6 +14,7 @@ function shutdown() {
   logger.info('Shutting down');
 
   server.close(async () => {
+    await pool.end();
     await redis.quit();
     process.exit(0);
   });
