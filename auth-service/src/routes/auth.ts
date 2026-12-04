@@ -8,7 +8,9 @@ import { users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 import { audit } from '../lib/audit.js';
 import { sendVerificationEmail } from '../lib/emails.js';
+import { assertNotLocked, clearLoginFailures, recordLoginFailure } from '../lib/lockout.js';
 import { burnPasswordCheck, hashPassword, needsRehash, verifyPassword } from '../lib/password.js';
+import { loginLimiter } from '../lib/rate-limit.js';
 import {
   clearRefreshCookie,
   REFRESH_COOKIE,
@@ -35,8 +37,11 @@ const loginBody = z.object({
   password: z.string().min(1).max(128),
 });
 
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = loginBody.parse(req.body);
+
+  // Locked accounts are refused before the password is even checked.
+  await assertNotLocked(email);
 
   const [user] = await db.select().from(users).where(eq(users.email, email));
 
@@ -48,8 +53,11 @@ authRouter.post('/login', async (req, res) => {
   }
 
   if (!user || !passwordOk) {
+    await recordLoginFailure(email, req.ip);
     throw new HttpError(401, 'Invalid email or password');
   }
+
+  await clearLoginFailures(email);
 
   // Checked only after the password, so this does not reveal which emails exist.
   if (!user.emailVerifiedAt) {
@@ -81,7 +89,7 @@ const mfaBody = z
   })
   .refine((body) => body.code || body.recoveryCode, 'Enter a code or a recovery code');
 
-authRouter.post('/login/mfa', async (req, res) => {
+authRouter.post('/login/mfa', loginLimiter, async (req, res) => {
   const { mfaToken, code, recoveryCode } = mfaBody.parse(req.body);
 
   const userId = await readMfaChallenge(mfaToken);

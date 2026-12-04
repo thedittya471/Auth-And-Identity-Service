@@ -11,8 +11,10 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from '../lib/emails.js';
+import { unlockAccount } from '../lib/lockout.js';
 import { consumeOneTimeToken } from '../lib/one-time-tokens.js';
 import { hashPassword } from '../lib/password.js';
+import { emailLimiter } from '../lib/rate-limit.js';
 import { revokeAllSessions } from '../lib/sessions.js';
 import { emailSchema, passwordSchema, tokenSchema } from '../lib/validation.js';
 import { logger } from '../logger.js';
@@ -21,7 +23,7 @@ export const accountRouter = Router();
 
 const signupBody = z.object({ email: emailSchema, password: passwordSchema });
 
-accountRouter.post('/signup', async (req, res) => {
+accountRouter.post('/signup', emailLimiter, async (req, res) => {
   const { email, password } = signupBody.parse(req.body);
 
   // Hash first, even if the email is taken, so both paths take the same time.
@@ -60,7 +62,7 @@ accountRouter.post('/verify-email', async (req, res) => {
 
 const forgotBody = z.object({ email: emailSchema });
 
-accountRouter.post('/password/forgot', async (req, res) => {
+accountRouter.post('/password/forgot', emailLimiter, async (req, res) => {
   const { email } = forgotBody.parse(req.body);
 
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
@@ -94,6 +96,9 @@ accountRouter.post('/password/reset', async (req, res) => {
   });
 
   if (!userId) throw new HttpError(400, 'This link is invalid or has expired');
+
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
+  await unlockAccount(user.email);
 
   await audit('password_reset', { userId, ip: req.ip });
   res.json({ message: 'Password updated. Please sign in with your new password.' });
