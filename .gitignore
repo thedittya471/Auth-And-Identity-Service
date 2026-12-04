@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+coverage/
+
+# logs
+*.log
+
+# environment files (secrets!)
+.env
+.env.*
+!.env.example
+!.env.test
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# local planning and agent rules (not shared in this repository)
+AGENTS.md
+tasks/
