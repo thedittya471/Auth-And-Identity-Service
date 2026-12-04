@@ -8,6 +8,8 @@ import { config } from './config.js';
 import { errorHandler } from './errors.js';
 import { authRouter } from './routes/auth.js';
 import { accountRouter } from './routes/account.js';
+import { adminRouter } from './routes/admin.js';
+import { internalRouter } from './routes/internal.js';
 import { jwksRouter } from './routes/jwks.js';
 import { mfaRouter } from './routes/mfa.js';
 import { sessionsRouter } from './routes/sessions.js';
@@ -35,6 +37,8 @@ export function createApp() {
   app.use(jwksRouter);
   app.use(sessionsRouter);
   app.use(mfaRouter);
+  app.use(adminRouter);
+  app.use(internalRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });

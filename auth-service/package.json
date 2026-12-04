@@ -12,7 +12,8 @@
     "db:migrate": "tsx --env-file=../.env src/db/migrate.ts",
     "measure-hash": "tsx --env-file=../.env src/scripts/measure-hash.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "make-admin": "tsx --env-file=../.env src/scripts/make-admin.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",
