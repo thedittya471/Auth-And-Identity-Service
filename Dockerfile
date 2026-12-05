@@ -10,6 +10,7 @@ COPY verify-lib/package.json verify-lib/
 COPY auth-service/package.json auth-service/
 COPY demo-events/package.json demo-events/
 COPY demo-admin/package.json demo-admin/
+COPY web/package.json web/
 RUN npm ci --workspaces --include-workspace-root
 
 COPY tsconfig.base.json ./
