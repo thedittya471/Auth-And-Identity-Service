@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SignupPage } from './pages/SignupPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
@@ -21,6 +22,14 @@ export default function App() {
               element={
                 <Protected>
                   <DashboardPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/security"
+              element={
+                <Protected>
+                  <SecurityPage />
                 </Protected>
               }
             />
