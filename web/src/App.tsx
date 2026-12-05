@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth';
 import { Layout } from './components/Layout';
 import { Protected } from './components/Protected';
+import { AdminPage } from './pages/AdminPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LoginPage } from './pages/LoginPage';
@@ -30,6 +31,14 @@ export default function App() {
               element={
                 <Protected>
                   <SecurityPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <Protected adminOnly>
+                  <AdminPage />
                 </Protected>
               }
             />
