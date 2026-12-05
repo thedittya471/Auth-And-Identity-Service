@@ -1,13 +1,19 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+
+import { AuthProvider } from './auth';
+import { Layout } from './components/Layout';
 
 export default function App() {
   return (
     <BrowserRouter>
-      <main>
+      <AuthProvider>
         <Routes>
-          <Route path="*" element={<p>Club Auth</p>} />
+          <Route element={<Layout />}>
+            {/* Pages are added here in the next commits. */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Route>
         </Routes>
-      </main>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
