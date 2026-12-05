@@ -24,6 +24,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
+    "app:up": "docker compose --profile app up -d --build",
     "db:generate": "npm run db:generate -w auth-service",
     "db:migrate": "npm run db:migrate -w auth-service"
   },
